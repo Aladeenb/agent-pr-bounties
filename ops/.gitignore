@@ -1,0 +1,11 @@
+# The test keys and private deployment files that can never be committed.
+.env*
+*.export
+**/keys/**/*.json
+deployment.local.json
+
+# The build output that can be rebuilt on demand.
+out/
+concordium-out/
+
+.DS_Store
