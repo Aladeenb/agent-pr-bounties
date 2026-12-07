@@ -1,0 +1,20 @@
+# A list of advisory exceptions that `cargo audit` reads.
+# Each exception must be explained by why it does not reach a deployed contract, and must
+# be removed when a release of the Concordium crates drops or upgrades the dependency.
+# The deployed module's dependency graph (`cargo tree -e normal --target wasm32v1-none`)
+# holds concordium-std, concordium-contracts-common and their allocator only.
+[advisories]
+ignore = [
+  # An advisory for an arithmetic bug in curve25519-dalek's AVX-512 scalar multiplication,
+  # fixed in 5.1.0, a major version that concordium_base 11.0.0 does not accept.
+  # It can only be pulled in via concordium-smart-contract-testing, the native test
+  # harness. It cannot be found in the wasm32v1-none dependency graph of the contract, and
+  # the tests handle no real key.
+  "RUSTSEC-2026-0620",
+  # An advisory for stack exhaustion when `time` parses untrusted input, fixed in 0.3.47,
+  # which needs Rust 1.88 against the 1.85.1 pinned in ops/build.conf.
+  # It can only be pulled in via serde_with, under concordium_base, under
+  # concordium-smart-contract-testing. It cannot be found in the wasm32v1-none dependency
+  # graph of the contract, and the tests parse no untrusted input.
+  "RUSTSEC-2026-0009",
+]
