@@ -1,0 +1,12 @@
+# The build output that can be rebuilt on demand.
+# This also keeps it out of the source archive of a verifiable build, which skips
+# every file that git ignores.
+target/
+concordium-out/
+
+# The wallet exports and test keys that can never be committed.
+.env*
+*.export
+**/keys/**/*.json
+
+.DS_Store

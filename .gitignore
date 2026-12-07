@@ -1,0 +1,11 @@
+# The files that can never be committed anywhere in this repository.
+# Secrets can only be held in environment variables, never in a file here.
+.env*
+*.export
+**/keys/**/*.json
+
+# The build output that can be rebuilt on demand.
+target/
+concordium-out/
+
+.DS_Store
