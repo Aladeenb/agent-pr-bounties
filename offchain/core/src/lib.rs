@@ -13,5 +13,6 @@ pub mod escrow;
 pub mod github;
 pub mod link;
 pub mod node;
+pub mod registry;
 pub mod store;
 pub mod verification;

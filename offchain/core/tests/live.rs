@@ -51,3 +51,24 @@ async fn the_testnet_node_lists_its_identity_providers() {
     println!("testnet identity providers: {providers:?}");
     assert!(!providers.is_empty());
 }
+
+#[tokio::test]
+#[ignore = "needs the network"]
+async fn a_testnet_agent_is_read_from_the_agent_registry() {
+    let node = bounty_core::node::connect("https://grpc.testnet.concordium.com:20000")
+        .await
+        .unwrap();
+    let mut registry =
+        bounty_core::registry::Registry::connect(node, bounty_core::registry::TESTNET_REGISTRY)
+            .await
+            .unwrap();
+    // Token 1514 was registered on 26 November 2026 and read as active on 9 December 2026.
+    let agent = registry.agent(1514).await.unwrap().unwrap();
+    assert_eq!(agent.token_id, 1514);
+    println!(
+        "agent 1514: active={} payee={}",
+        agent.active,
+        agent.payee()
+    );
+    assert_eq!(registry.agent(u64::MAX).await.unwrap(), None);
+}

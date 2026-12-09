@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 //! The trailer lines that link a pull request to a bounty issue and a payout account.
 //!
-//! A pull request claims a bounty with two lines in its description:
+//! A pull request claims a bounty with lines in its description:
 //!
 //! ```text
 //! Bounty: 58347a8b-f144-4392-9b8c-97c94ec75a35
 //! Bounty-Account: 3kBx2h5Y2veb4hZgAJWPrr8RyQESKm5TjzF3ti1QQ4VSYLwK1G
+//! Bounty-Agent: 1514
 //! ```
+//!
+//! `Bounty-Agent` names the agent's token in the Concordium Agent Registry. It can only be
+//! left out when the oracle runs without a registry.
 //!
 //! The payout account can only be named by the pull request author, since only the author and
 //! the maintainers can edit the description. This prevents a third party from registering
@@ -18,6 +22,8 @@ use concordium_rust_sdk::common::types::AccountAddress;
 pub const ISSUE_KEY: &str = "Bounty";
 /// A trailer key that names the Concordium account to pay.
 pub const ACCOUNT_KEY: &str = "Bounty-Account";
+/// A trailer key that names the agent's token in the Agent Registry.
+pub const AGENT_KEY: &str = "Bounty-Agent";
 
 /// A bounty claim read from a pull request description.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,6 +32,8 @@ pub struct Claim {
     pub issue_id: String,
     /// The account to pay.
     pub account: AccountAddress,
+    /// The agent's registry token identifier, when the description names one.
+    pub agent: Option<u64>,
 }
 
 /// The reasons a pull request description cannot be read as a claim.
@@ -46,12 +54,17 @@ pub enum ClaimError {
     /// The account is not a valid Base58Check account address.
     #[error("the account `{0}` is not a valid Concordium account address")]
     InvalidAccount(String),
+    /// The agent token identifier is not a whole number.
+    #[error("the agent token identifier `{0}` is not a whole number")]
+    InvalidAgent(String),
 }
 
-/// Reads the claim from a pull request description when it holds exactly one of each line.
+/// Reads the claim from a pull request description when it holds one issue and one account
+/// line, and at most one agent line.
 pub fn parse_claim(body: &str) -> Result<Claim, ClaimError> {
     let mut issue: Option<String> = None;
     let mut account: Option<String> = None;
+    let mut agent: Option<String> = None;
     for line in body.lines() {
         let Some((key, value)) = line.trim().split_once(':') else {
             continue;
@@ -61,6 +74,8 @@ pub fn parse_claim(body: &str) -> Result<Claim, ClaimError> {
             (&mut issue, ISSUE_KEY)
         } else if key.eq_ignore_ascii_case(ACCOUNT_KEY) {
             (&mut account, ACCOUNT_KEY)
+        } else if key.eq_ignore_ascii_case(AGENT_KEY) {
+            (&mut agent, AGENT_KEY)
         } else {
             continue;
         };
@@ -76,12 +91,23 @@ pub fn parse_claim(body: &str) -> Result<Claim, ClaimError> {
     let account = account
         .parse::<AccountAddress>()
         .map_err(|_| ClaimError::InvalidAccount(account.clone()))?;
-    Ok(Claim { issue_id, account })
+    let agent = agent
+        .map(|a| a.parse::<u64>().map_err(|_| ClaimError::InvalidAgent(a)))
+        .transpose()?;
+    Ok(Claim {
+        issue_id,
+        account,
+        agent,
+    })
 }
 
-/// Writes the two trailer lines an agent puts in its pull request description.
-pub fn format_claim(issue_id: &str, account: &AccountAddress) -> String {
-    format!("{ISSUE_KEY}: {issue_id}\n{ACCOUNT_KEY}: {account}\n")
+/// Writes the trailer lines an agent puts in its pull request description.
+pub fn format_claim(issue_id: &str, account: &AccountAddress, agent: Option<u64>) -> String {
+    let mut lines = format!("{ISSUE_KEY}: {issue_id}\n{ACCOUNT_KEY}: {account}\n");
+    if let Some(agent) = agent {
+        lines.push_str(&format!("{AGENT_KEY}: {agent}\n"));
+    }
+    lines
 }
 
 /// Returns true when the value is a hyphenated UUID or a six-character hex short identifier.
@@ -160,17 +186,33 @@ mod tests {
         ));
     }
 
+    #[test]
+    fn an_agent_line_is_read_as_a_token_identifier() {
+        let body = format!("Bounty: {ISSUE}\nBounty-Account: {ACCOUNT}\nBounty-Agent: 1514");
+        assert_eq!(parse_claim(&body).unwrap().agent, Some(1514));
+    }
+
+    #[test]
+    fn an_agent_that_is_not_a_number_is_refused() {
+        let body = format!("Bounty: {ISSUE}\nBounty-Account: {ACCOUNT}\nBounty-Agent: me");
+        assert!(matches!(
+            parse_claim(&body),
+            Err(ClaimError::InvalidAgent(_))
+        ));
+    }
+
     // --- format_claim ---
 
     #[test]
     fn a_formatted_claim_parses_back_to_itself() {
         let account: AccountAddress = ACCOUNT.parse().unwrap();
-        let claim = parse_claim(&format_claim(ISSUE, &account)).unwrap();
+        let claim = parse_claim(&format_claim(ISSUE, &account, Some(1514))).unwrap();
         assert_eq!(
             claim,
             Claim {
                 issue_id: ISSUE.into(),
-                account
+                account,
+                agent: Some(1514),
             }
         );
     }

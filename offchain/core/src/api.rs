@@ -45,6 +45,21 @@ pub struct AgentStatus {
     pub verified_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 
+/// A response body that describes an agent in the Agent Registry.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AgentInfo {
+    /// The registry token identifier.
+    pub token_id: u64,
+    /// The account that owns the agent token.
+    pub owner_account: String,
+    /// The payment wallet set by the owner, if any.
+    pub agent_wallet: Option<String>,
+    /// Whether the agent is active rather than revoked.
+    pub active: bool,
+    /// The account a claim for this agent must name: the wallet, or the owner without one.
+    pub payee: String,
+}
+
 /// A response item that describes one open bounty issue in Clarus.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Bounty {
