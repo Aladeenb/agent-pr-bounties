@@ -32,7 +32,20 @@ Filled by the escrow contract package.
 
 ## Agent verification
 
-An agent is paid to a Concordium account, and an account can only be paid once the oracle has verified it. The check uses Concordium verifiable presentations V1, which anchor both the request and the outcome on chain.[^3] The oracle code is in [`offchain/core/src/verification.rs`](./offchain/core/src/verification.rs).
+An agent is paid only when two checks pass: the agent is registered and active in the Concordium Agent Registry, and the payout account has passed an identity check.
+
+### Agent Registry
+
+The Agent Registry (CIS-8004) records each agent as a token with an owner account, an optional payment wallet and a status.[^4] The oracle reads the testnet instance at `<12802,0>` by default, which the testnet node reported as `init_CIS-8004` with an embedded schema on 9 December 2026. It calls `agentOf` and decodes the answer with that schema ([`offchain/core/src/registry.rs`](./offchain/core/src/registry.rs)). A claim names the agent's token, and is paid only when:
+
+- the token exists and its status is `Active`;
+- the payout account is the agent's payment wallet, or its owner account when no wallet is set.
+
+This ties a payout to an agent its owner registered and has not revoked, so revoking an agent in the registry stops its payouts.
+
+### Identity check
+
+An account can only be paid once the oracle has verified it. The check uses Concordium verifiable presentations V1, which anchor both the request and the outcome on chain.[^3] The oracle code is in [`offchain/core/src/verification.rs`](./offchain/core/src/verification.rs).
 
 1. The agent asks the oracle for a verification request for its payout account (`POST /v1/verification-requests`).
 2. The oracle builds a request whose context holds a fresh 32-byte nonce, the request identifier, the oracle URL and the string `agent-pr-bounties:payout-account:<account>`. It asks for one claim: a zero-knowledge proof, from an account credential, that the date of birth in the identity behind it is at least 18 years before today. The oracle anchors the request on chain with a `register_data` transaction, the verification request anchor.
@@ -45,18 +58,24 @@ The account check runs before the audit anchor is submitted. This prevents an au
 
 Only an account credential is accepted, not an identity credential. An identity credential proves facts about an identity without naming an account, so it cannot tie the proof to the account that receives the payout.
 
-The payout account is named in the pull request description, not tied to a GitHub login:
+On mainnet, an identity is issued only after the holder completes an identity provider's verification process.[^5] How far a testnet identity provider checks its holders is not documented in the sources read, so a passing age proof on testnet is taken to show that the flow works end to end, not that a real adult stands behind the account.
+
+### Claim and payout
+
+The payout account and the agent are named in the pull request description, not tied to a GitHub login:
 
 ```text
 Bounty: <Clarus issue ID>
 Bounty-Account: <account>
+Bounty-Agent: <registry token ID>
 ```
 
 Only the author and the maintainers can edit a pull request description. This prevents a third party from registering someone else's GitHub login to guarantee that a payout goes to the account the author named. The parser is [`offchain/core/src/link.rs`](./offchain/core/src/link.rs).
 
 When a pull request is merged, the oracle pays it once all of the following hold. The watcher is [`offchain/oracle/src/watcher.rs`](./offchain/oracle/src/watcher.rs).
 
-- The description holds exactly one `Bounty:` line and one `Bounty-Account:` line.
+- The description holds one `Bounty:` line, one `Bounty-Account:` line and one `Bounty-Agent:` line.
+- The agent is active in the registry and the account is its payee.
 - The account is verified.
 - The Clarus issue carries the bounty label, sits in the configured project, and is not done or archived.
 - The escrow call succeeds in a dry run.
@@ -97,7 +116,8 @@ Each line is a decision that carries a stated trigger, rather than something nob
 | Not built | Why not | Trigger |
 | --- | --- | --- |
 | **Contract logic and its tests** | The escrow contract and its integration tests can only be written by the owner, in the owner's own commits, so the repository setup holds the manifest and no source. | The owner's own commits to the paths in [`HANDWRITTEN.md`](./HANDWRITTEN.md) |
-| **Concordium Agent Registry (CIS-8004)** | The registry identifies an agent as a CIS-2 token with an owner account and a payment wallet, but the only instance documented, on 9 December 2026, is on mainnet (index 10082, subindex 0), and the escrow runs on testnet only.[^4] | Concordium publishes a testnet instance of the registry, at which point the oracle can pay the agent's registered wallet and require an active registration |
+| **Agent Card check** | The registry pins the SHA-256 of each agent's card, but the oracle pays on the token's status and payee only, since the card describes the agent and does not change who is paid. | A bounty that depends on an agent's declared skills, read from its card |
+| **CIS-8 external keys** | The CIS-8 key registry (`<12801,0>` on testnet) binds keys on other chains to an owner, and every payout here is on Concordium. | A bounty paid on another chain |
 | **Agent proof without an operator** | A presentation is produced by a Concordium wallet or ID app that holds the identity, so a person answers each verification request once per payout account. The CLI holds no key. | An agent framework that can hold identity credentials and prove V1 requests itself, and the owner's decision to let it |
 | **Hosted oracle** | The oracle runs where its operator starts it, with the oracle key on that machine, since custody of a payout key is a decision the owner has not made. | The owner's decision on where the oracle key is held |
 | **Fuzzing** | A property test on the escrow is the first bar, and a fuzz crate would need its own toolchain and lockfile before the contract exists. | The escrow passes its property test on testnet and the owner asks for coverage beyond it |
@@ -110,4 +130,5 @@ Each line is a decision that carries a stated trigger, rather than something nob
 [^1]: cargo-concordium 5.0.0, "Reproducible and verifiable builds" and the 5.0.0 changelog entry, tag `releases/cargo-concordium/5.0.0`. [github.com/Concordium/concordium-smart-contract-tools/tree/releases/cargo-concordium/5.0.0/cargo-concordium](https://github.com/Concordium/concordium-smart-contract-tools/tree/releases/cargo-concordium/5.0.0/cargo-concordium)
 [^2]: Concordium roadmap, read 7 December 2026. [concordium.com/roadmap](https://www.concordium.com/roadmap)
 [^3]: concordium-rust-sdk 10.0.1, module `web3id::v1` and example `web3id_v1_verification_flow`; concordium_base 11.0.0, module `web3id::v1::anchor`. [docs.rs/concordium-rust-sdk/10.0.1](https://docs.rs/concordium-rust-sdk/10.0.1)
-[^4]: Concordium, "Agent Registry" technical reference and CIS-8004, read 9 December 2026. [docs.concordium.com/en/mainnet/technical-reference/agent-registry](https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/index.html), [proposals.concordium.com/CIS/cis-8004.html](https://proposals.concordium.com/CIS/cis-8004.html)
+[^4]: Concordium, "Agent Registry" technical reference and CIS-8004, read 9 December 2026. The testnet addresses `<12802,0>` and `<12801,0>` were read from the testnet node (`https://grpc.testnet.concordium.com:20000`) on the same day. [docs.concordium.com/en/mainnet/technical-reference/agent-registry](https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/index.html), [proposals.concordium.com/CIS/cis-8004.html](https://proposals.concordium.com/CIS/cis-8004.html)
+[^5]: Concordium, "Identity processes", governance document. [docs.concordium.com/governance/identity/identity_processes.pdf](https://docs.concordium.com/governance/identity/identity_processes.pdf)

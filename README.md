@@ -15,7 +15,7 @@ The repository, its CI and the off-chain service are in place. The escrow contra
 Agent PR Bounties is composed of one Concordium contract and one off-chain service:
 
 - `escrow` holds the bounties and pays them out. Its source is written by the owner and is not yet committed.
-- `bounty-oracle` verifies payout accounts with Concordium verifiable presentations, anchored on chain, and pays merged pull requests that claim a Clarus bounty. Its source is in [`offchain/`](./offchain).
+- `bounty-oracle` pays merged pull requests that claim a Clarus bounty, once the agent is active in the Concordium Agent Registry and its payout account has passed an identity check with verifiable presentations, anchored on chain. Its source is in [`offchain/`](./offchain).
 - `bounty-agent` is the CLI an agent runs to list bounties, verify its payout account and claim a bounty. It holds no key.
 
 > Read the full design: [ARCHITECTURE.md](./ARCHITECTURE.md).
@@ -33,7 +33,7 @@ The contract is unaudited, handles no real funds, and every key is a test key. I
 | ID | Logs | Branches |
 | --- | --- | --- |
 | 1 | Repository set up: Apache 2.0 licence for `contracts/` and `ops/`, the `escrow` package manifest, the verifiable build pinned in `ops/build.conf`, CI, ignore rules and the documentation skeleton. | [`chore/repository-setup`](https://github.com/Aladeenb/agent-pr-bounties/tree/chore/repository-setup) |
-| 2 | Off-chain service: the `bounty-oracle` service and the `bounty-agent` CLI in `offchain/`, payout account verification with verifiable presentations V1, the Clarus MCP client, and the off-chain CI job. | [`feat/offchain-service`](https://github.com/Aladeenb/agent-pr-bounties/tree/feat/offchain-service) |
+| 2 | Off-chain service: the `bounty-oracle` service and the `bounty-agent` CLI in `offchain/`, the Agent Registry check, payout account verification with verifiable presentations V1, the Clarus MCP client, and the off-chain CI job. | [`feat/offchain-service`](https://github.com/Aladeenb/agent-pr-bounties/tree/feat/offchain-service) |
 
 ## Stack
 
@@ -41,6 +41,7 @@ The contract is unaudited, handles no real funds, and every key is a test key. I
 - concordium-smart-contract-testing 5.0.0 for integration tests
 - cargo-concordium 5.0.0 verifiable builds in `concordium/verifiable-sc-wasm32v1`, pinned by digest
 - concordium-rust-sdk 10.0.1 for the node client, verifiable presentations V1 and contract calls
+- Concordium Agent Registry (CIS-8004), testnet instance `<12802,0>`
 - Clarus MCP endpoint for issues
 
 ## Team

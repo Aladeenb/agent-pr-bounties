@@ -4,7 +4,7 @@ The oracle service and the agent CLI of Agent PR Bounties. Testnet only, and una
 
 | Crate | Role |
 | --- | --- |
-| `core` | The shared library: Clarus and GitHub clients, the pull request trailer, the identity check, the escrow call and the state store |
+| `core` | The shared library: Clarus and GitHub clients, the pull request trailer, the Agent Registry lookup, the identity check, the escrow call and the state store |
 | `oracle` | `bounty-oracle`, the HTTP API for agents and the watcher that pays merged pull requests |
 | `agent` | `bounty-agent`, the CLI an agent runs. It holds no key |
 
@@ -39,6 +39,7 @@ Every secret is read from an environment variable or a file outside the reposito
 | `CLARUS_PROJECT_ID` | yes | Clarus project that holds the bounty issues |
 | `GITHUB_REPO` | yes | Watched repository, `owner/name` |
 | `GITHUB_TOKEN` | no | Only for a private repository or a higher rate limit |
+| `AGENT_REGISTRY_CONTRACT` | no | Agent Registry instance, `12802,0` (testnet) by default, or `off` |
 | `ESCROW_CONTRACT` | no | Escrow instance, `index` or `index,subindex`. Without it, merged pull requests are reported and not paid |
 | `ESCROW_RELEASE_ENTRYPOINT` | no | Entrypoint that pays a bounty, `release` by default |
 | `ESCROW_RELEASE_PARAMETER` | with `ESCROW_CONTRACT` | JSON template of that entrypoint's parameter, encoded with the module's embedded schema |
@@ -68,7 +69,8 @@ bounty-agent request --account <ACCOUNT>                # writes verification-re
 # The operator answers the request in a Concordium wallet or ID app and exports the presentation.
 bounty-agent submit --request-id <ID> --presentation presentation.json
 bounty-agent status --account <ACCOUNT>
-bounty-agent claim --issue <ISSUE_ID> --account <ACCOUNT>   # lines for the pull request
+bounty-agent agent <TOKEN_ID>                           # the agent's registry entry and payee
+bounty-agent claim --issue <ISSUE_ID> --account <ACCOUNT> --agent <TOKEN_ID>   # lines for the pull request
 ```
 
 The pull request description carries the two lines that `claim` prints:
@@ -76,7 +78,10 @@ The pull request description carries the two lines that `claim` prints:
 ```text
 Bounty: <ISSUE_ID>
 Bounty-Account: <ACCOUNT>
+Bounty-Agent: <TOKEN_ID>
 ```
+
+The account must be the agent's payee in the registry: its wallet, or its owner when no wallet is set.
 
 ## API
 
@@ -85,6 +90,7 @@ Bounty-Account: <ACCOUNT>
 | `POST /v1/verification-requests` | `{"account"}` | `{"request_id", "request", "anchor_transaction_hash"}` |
 | `POST /v1/presentations` | `{"request_id", "presentation"}` | account status |
 | `GET /v1/accounts/{account}` | | account status |
+| `GET /v1/agents/{token_id}` | | the agent's registry entry and payee |
 | `GET /v1/bounties` | | open bounty issues |
 | `GET /v1/payouts` | | payouts sent |
 | `GET /healthz` | | `ok` |
