@@ -96,6 +96,13 @@ pub struct Config {
     #[arg(long, env = "GITHUB_TOKEN", hide_env_values = true)]
     pub github_token: Option<String>,
 
+    /// The Agent Registry (CIS-8004) instance, written `index,subindex`, or `off`.
+    ///
+    /// The default is the testnet instance. With a registry, a claim must name an active agent
+    /// whose payee is the payout account.
+    #[arg(long, env = "AGENT_REGISTRY_CONTRACT", default_value = "12802,0")]
+    pub agent_registry: String,
+
     /// The escrow instance, written `index` or `index,subindex`. Payouts are off when unset.
     #[arg(long, env = "ESCROW_CONTRACT", value_parser = parse_contract_address)]
     pub escrow: Option<ContractAddress>,

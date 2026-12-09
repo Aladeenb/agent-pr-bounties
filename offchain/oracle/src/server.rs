@@ -11,8 +11,8 @@ use axum::{
 };
 use bounty_core::{
     api::{
-        AgentStatus, ApiError, Bounty, CreateVerificationRequest, Payout, SubmitPresentation,
-        VerificationRequestCreated,
+        AgentInfo, AgentStatus, ApiError, Bounty, CreateVerificationRequest, Payout,
+        SubmitPresentation, VerificationRequestCreated,
     },
     store::{PendingRequest, VerifiedAccount},
     verification::{self, VerificationError},
@@ -49,6 +49,7 @@ pub async fn run(app: Arc<App>) -> anyhow::Result<()> {
         .route("/v1/verification-requests", post(create_request))
         .route("/v1/presentations", post(submit_presentation))
         .route("/v1/accounts/{account}", get(account_status))
+        .route("/v1/agents/{token_id}", get(agent_info))
         .route("/v1/bounties", get(bounties))
         .route("/v1/payouts", get(payouts))
         .with_state(app.clone());
@@ -195,6 +196,34 @@ async fn account_status(
     let account = parse_account(&account)?.to_string();
     let state = app.store.load()?;
     Ok(Json(status(&account, state.verified.get(&account))))
+}
+
+/// Describes an agent in the Agent Registry.
+async fn agent_info(State(app): State<Arc<App>>, Path(token_id): Path<u64>) -> Answer<AgentInfo> {
+    let registry = app.registry.as_ref().ok_or_else(|| {
+        Refusal(
+            StatusCode::NOT_FOUND,
+            "the oracle runs without an Agent Registry".into(),
+        )
+    })?;
+    let agent = registry
+        .lock()
+        .await
+        .agent(token_id)
+        .await?
+        .ok_or_else(|| {
+            Refusal(
+                StatusCode::NOT_FOUND,
+                format!("agent {token_id} is not in the Agent Registry"),
+            )
+        })?;
+    Ok(Json(AgentInfo {
+        token_id,
+        owner_account: agent.owner_account.to_string(),
+        agent_wallet: agent.agent_wallet.map(|w| w.to_string()),
+        active: agent.active,
+        payee: agent.payee().to_string(),
+    }))
 }
 
 /// Lists the open bounty issues in the configured Clarus project.

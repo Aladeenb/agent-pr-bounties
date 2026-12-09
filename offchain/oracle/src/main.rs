@@ -13,7 +13,8 @@ mod watcher;
 
 use anyhow::Context;
 use bounty_core::{
-    clarus::Clarus, escrow::Escrow, github::Github, store::Store, verification::Policy,
+    clarus::Clarus, escrow::Escrow, github::Github, registry::Registry, store::Store,
+    verification::Policy,
 };
 use clap::Parser;
 use concordium_rust_sdk::{
@@ -39,6 +40,8 @@ pub struct App {
     pub clarus: Clarus,
     /// The GitHub client.
     pub github: Github,
+    /// The Agent Registry, unless it is turned off.
+    pub registry: Option<Mutex<Registry>>,
     /// The escrow, when an instance is configured.
     pub escrow: Option<Mutex<Escrow>>,
     /// The settings read at start-up.
@@ -95,6 +98,14 @@ async fn build(config: config::Config) -> anyhow::Result<App> {
         }
     };
     tracing::info!(?identity_providers, "accepted identity providers");
+    let registry = if config.agent_registry.eq_ignore_ascii_case("off") {
+        tracing::warn!("the Agent Registry check is off: claims need no registered agent");
+        None
+    } else {
+        let address = config::parse_contract_address(&config.agent_registry)
+            .map_err(|e| anyhow::anyhow!("AGENT_REGISTRY_CONTRACT: {e}"))?;
+        Some(Mutex::new(Registry::connect(node.clone(), address).await?))
+    };
     let escrow = match &config.escrow {
         Some(address) => {
             let template: serde_json::Value = serde_json::from_str(
@@ -140,6 +151,7 @@ async fn build(config: config::Config) -> anyhow::Result<App> {
         ),
         node,
         keys,
+        registry,
         escrow,
         config,
         lock: Mutex::new(()),

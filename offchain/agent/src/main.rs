@@ -10,8 +10,8 @@
 use anyhow::{bail, Context};
 use bounty_core::{
     api::{
-        AgentStatus, ApiError, Bounty, CreateVerificationRequest, Payout, SubmitPresentation,
-        VerificationRequestCreated,
+        AgentInfo, AgentStatus, ApiError, Bounty, CreateVerificationRequest, Payout,
+        SubmitPresentation, VerificationRequestCreated,
     },
     link,
 };
@@ -69,6 +69,14 @@ enum Command {
         /// The verified Concordium account to be paid to.
         #[arg(long)]
         account: String,
+        /// The agent's token identifier in the Agent Registry.
+        #[arg(long)]
+        agent: Option<u64>,
+    },
+    /// Shows an agent's entry in the Agent Registry.
+    Agent {
+        /// The agent's token identifier.
+        token_id: u64,
     },
     /// Lists the payouts the oracle has sent.
     Payouts,
@@ -142,7 +150,22 @@ async fn main() -> anyhow::Result<()> {
             let status: AgentStatus = oracle.get(&format!("/v1/accounts/{account}")).await?;
             print_status(&status);
         }
-        Command::Claim { issue, account } => {
+        Command::Agent { token_id } => {
+            let info: AgentInfo = oracle.get(&format!("/v1/agents/{token_id}")).await?;
+            println!(
+                "Agent {}: {}",
+                info.token_id,
+                if info.active { "active" } else { "revoked" }
+            );
+            println!("Owner: {}", info.owner_account);
+            println!("Wallet: {}", info.agent_wallet.as_deref().unwrap_or("none"));
+            println!("Paid to: {}", info.payee);
+        }
+        Command::Claim {
+            issue,
+            account,
+            agent,
+        } => {
             // Parsing the formatted lines checks the issue identifier and the account checksum.
             let lines = format!(
                 "{}: {issue}\n{}: {account}\n",
@@ -156,7 +179,24 @@ async fn main() -> anyhow::Result<()> {
                     "Warning: {account} is not verified yet, so the bounty will not be paid."
                 );
             }
-            print!("{}", link::format_claim(&claim.issue_id, &claim.account));
+            if let Some(token_id) = agent {
+                let info: AgentInfo = oracle.get(&format!("/v1/agents/{token_id}")).await?;
+                if !info.active {
+                    eprintln!(
+                        "Warning: agent {token_id} is revoked, so the bounty will not be paid."
+                    );
+                }
+                if info.payee != account {
+                    eprintln!(
+                        "Warning: agent {token_id} is paid to {}, not {account}, so the bounty will not be paid.",
+                        info.payee
+                    );
+                }
+            }
+            print!(
+                "{}",
+                link::format_claim(&claim.issue_id, &claim.account, agent)
+            );
         }
         Command::Payouts => {
             let payouts: Vec<Payout> = oracle.get("/v1/payouts").await?;

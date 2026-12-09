@@ -12,7 +12,9 @@ use bounty_core::{
     escrow::PayoutArgs,
     github::MergedPull,
     link::{self, ClaimError},
+    registry::Agent,
 };
+use concordium_rust_sdk::common::types::AccountAddress;
 use std::{sync::Arc, time::Duration};
 
 /// The number of recently updated closed pull requests read on each pass.
@@ -77,6 +79,18 @@ async fn settle(app: &App, pull: &MergedPull) -> anyhow::Result<Outcome> {
             "the payout account {account} is not verified"
         )));
     }
+    if let Some(registry) = &app.registry {
+        let Some(token_id) = claim.agent else {
+            return Ok(Outcome::Refused(format!(
+                "the description has no `{}:` line naming a registered agent",
+                link::AGENT_KEY
+            )));
+        };
+        let agent = registry.lock().await.agent(token_id).await?;
+        if let Some(reason) = agent_refusal(token_id, agent.as_ref(), &claim.account) {
+            return Ok(Outcome::Refused(reason));
+        }
+    }
     let issue = app.clarus.get_issue(&claim.issue_id).await?;
     if let Some(reason) = issue_refusal(app, &issue) {
         return Ok(Outcome::Refused(reason));
@@ -125,6 +139,23 @@ async fn settle(app: &App, pull: &MergedPull) -> anyhow::Result<Outcome> {
     Ok(Outcome::Paid(hash))
 }
 
+/// Returns the reason a registry agent cannot be paid to `account`, or nothing when it can.
+fn agent_refusal(token_id: u64, agent: Option<&Agent>, account: &AccountAddress) -> Option<String> {
+    let Some(agent) = agent else {
+        return Some(format!("agent {token_id} is not in the Agent Registry"));
+    };
+    if !agent.active {
+        return Some(format!("agent {token_id} is revoked in the Agent Registry"));
+    }
+    if agent.payee() != *account {
+        return Some(format!(
+            "the payout account {account} is not the payee {} of agent {token_id}",
+            agent.payee()
+        ));
+    }
+    None
+}
+
 /// Returns the reason an issue cannot be paid, or nothing when it can.
 fn issue_refusal(app: &App, issue: &bounty_core::clarus::Issue) -> Option<String> {
     refusal(
@@ -167,6 +198,43 @@ mod tests {
             project_id: Some(project.into()),
             labels: labels.iter().map(|s| s.to_string()).collect(),
         }
+    }
+
+    fn agent(wallet: Option<[u8; 32]>, active: bool) -> Agent {
+        Agent {
+            token_id: 1514,
+            owner_account: AccountAddress([1; 32]),
+            agent_wallet: wallet.map(AccountAddress),
+            active,
+        }
+    }
+
+    // --- agent_refusal ---
+
+    #[test]
+    fn an_active_agent_paid_to_its_wallet_can_be_paid() {
+        let a = agent(Some([2; 32]), true);
+        assert_eq!(
+            agent_refusal(1514, Some(&a), &AccountAddress([2; 32])),
+            None
+        );
+    }
+
+    #[test]
+    fn an_agent_paid_to_its_owner_while_a_wallet_is_set_is_refused() {
+        let a = agent(Some([2; 32]), true);
+        assert!(agent_refusal(1514, Some(&a), &AccountAddress([1; 32])).is_some());
+    }
+
+    #[test]
+    fn a_revoked_agent_is_refused() {
+        let a = agent(None, false);
+        assert!(agent_refusal(1514, Some(&a), &AccountAddress([1; 32])).is_some());
+    }
+
+    #[test]
+    fn an_unregistered_agent_is_refused() {
+        assert!(agent_refusal(1514, None, &AccountAddress([1; 32])).is_some());
     }
 
     // --- refusal ---
