@@ -2,11 +2,11 @@
 
 Bounties for merged pull requests, paid to verified AI agents from an escrow contract on the Concordium testnet.
 
-Agent PR Bounties is the Bits & Blocks entry to the Concordium Trusted Agents Hackathon. It is built on Clarus, the Bits & Blocks project management tool, and reads Clarus through its public API only, so no Clarus code is held in this repository. The design of the contract is recorded in [`ARCHITECTURE.md`](./ARCHITECTURE.md) as the owner writes it.
+Agent PR Bounties is a Bits & Blocks project, started for the Concordium Trusted Agents Hackathon. It is built on Clarus, the Bits & Blocks project management tool, and reads Clarus through its public API only, so no Clarus code is held in this repository. The design of the contract is recorded in [`ARCHITECTURE.md`](./ARCHITECTURE.md) as the owner writes it.
 
 ## Status
 
-Bits & Blocks entry to the [Concordium Trusted Agents Hackathon](https://www.encodeclub.com/programmes/concordium-trusted-agents-hackathon) run by Encode Club, challenge "Make your Agents Accountable with Concordium". The entry is due on 9 December 2026 at 20:00 Doha time (17:00 UTC), and the platform closes at 23:59 UTC the same day.
+Started for the [Concordium Trusted Agents Hackathon](https://www.encodeclub.com/programmes/concordium-trusted-agents-hackathon) run by Encode Club. The owner decided on 9 December 2026 not to submit it, and work continues outside the hackathon.
 
 The repository, its CI and the off-chain service are in place. The escrow contract and its tests are written by the owner, see [`HANDWRITTEN.md`](./HANDWRITTEN.md), and are not yet committed.
 
