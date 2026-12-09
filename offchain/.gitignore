@@ -1,0 +1,13 @@
+# The build output that can be rebuilt on demand.
+target/
+
+# The wallet exports, test keys and environment files that can never be committed.
+.env*
+*.export
+**/keys/**/*.json
+
+# The oracle's local state: the verified agents, the audit records and the payouts.
+# Audit records hold verifiable presentations, which are kept private by the verifier.
+state/
+
+.DS_Store
