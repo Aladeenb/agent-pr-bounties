@@ -6,7 +6,7 @@ Agent PR Bounties is the Bits & Blocks entry to the Concordium Trusted Agents Ha
 
 ## Status
 
-Bits & Blocks entry to the Concordium Trusted Agents Hackathon run by Encode Club, challenge "Make your Agents Accountable with Concordium". The entry is due on 9 December 2026 at 20:00 Doha time (17:00 UTC), and the platform closes at 23:59 UTC the same day.
+Bits & Blocks entry to the [Concordium Trusted Agents Hackathon](https://www.encodeclub.com/programmes/concordium-trusted-agents-hackathon) run by Encode Club, challenge "Make your Agents Accountable with Concordium". The entry is due on 9 December 2026 at 20:00 Doha time (17:00 UTC), and the platform closes at 23:59 UTC the same day.
 
 The repository, its CI and the off-chain service are in place. The escrow contract and its tests are written by the owner, see [`HANDWRITTEN.md`](./HANDWRITTEN.md), and are not yet committed.
 
