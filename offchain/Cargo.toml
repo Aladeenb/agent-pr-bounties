@@ -1,0 +1,41 @@
+# The workspace for the oracle service and the agent CLI.
+# It is kept apart from contracts/ to keep the contract's lockfile and verifiable build free
+# of the node client, HTTP and async dependencies that only the off-chain code needs.
+[workspace]
+members = ["core", "oracle", "agent"]
+# A resolver that picks dependency versions supporting `rust-version` below.
+# This keeps the off-chain code on the toolchain pinned in ops/build.conf, which CI installs.
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+publish = false
+license = "Apache-2.0"
+rust-version = "1.85"
+
+[workspace.dependencies]
+bounty-core = { path = "core" }
+concordium-rust-sdk = "10.0.1"
+anyhow = "1.0"
+thiserror = "2.0"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1.40", features = ["macros", "rt-multi-thread", "signal", "time", "fs", "sync"] }
+# rustls instead of the system OpenSSL, so the binaries build the same on every runner.
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+axum = "0.8"
+clap = { version = "4.5", features = ["derive", "env"] }
+chrono = { version = "0.4", features = ["serde"] }
+# The rand major that concordium-rust-sdk uses, so nonces come from one generator crate.
+rand = "0.8"
+hex = "0.4"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tempfile = "3"
+futures-util = "0.3"
+# The gRPC transport of concordium-rust-sdk, with TLS for the public https node endpoints.
+# webpki roots are bundled, so the trust store is the same on every runner.
+tonic = { version = "0.12", features = ["tls", "tls-webpki-roots"] }
+
+# The toolchain is pinned via RUST_TOOLCHAIN in ops/build.conf, as for the contracts.
